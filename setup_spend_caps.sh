@@ -31,7 +31,7 @@ Opções:
   -h, --help                    Exibe esta ajuda
 
 Exemplos:
-  $0                            # Modo Interativo (Assistente guiado)
+  $0                            # Modo Interativo com Busca / Autodetecção
   $0 -b 01A2B3-4C5D6E-7F8G9H -l 50 -c BRL
   $0 -b 01A2B3-4C5D6E-7F8G9H -l 1 -i "projeto-prod-1 projeto-prod-2"
 EOF
@@ -69,7 +69,7 @@ if [ -z "${ACCOUNT_ATUAL}" ]; then
 fi
 echo -e "👤 Autenticado como: ${GREEN}${ACCOUNT_ATUAL}${NC}"
 
-# 3. Descoberta e Seleção da Billing Account
+# 3. Descoberta e Seleção da Billing Account (com suporte a busca e colagem de ID)
 if [ -z "${BILLING_ID}" ]; then
     echo -e "\n🔍 Buscando Contas de Faturamento acessíveis..."
     mapfile -t BILLING_ACCOUNTS < <(gcloud billing accounts list --filter="open=true" --format="value(name.basename(),displayName)")
@@ -83,15 +83,58 @@ if [ -z "${BILLING_ID}" ]; then
         NOME_CONTA=$(echo "${BILLING_ACCOUNTS[0]}" | cut -f2- -d' ')
         echo -e "👉 Conta identificada automaticamente: ${GREEN}${BILLING_ID}${NC} (${NOME_CONTA})"
     else
-        echo -e "Selecione a Conta de Faturamento:"
-        for i in "${!BILLING_ACCOUNTS[@]}"; do
-            B_ID=$(echo "${BILLING_ACCOUNTS[$i]}" | awk '{print $1}')
-            B_NAME=$(echo "${BILLING_ACCOUNTS[$i]}" | cut -f2- -d' ')
-            echo "  [$((i + 1))] ${B_ID} - ${B_NAME}"
+        echo -e "ℹ️  Você tem acesso a ${GREEN}${TOTAL_CONTAS}${NC} contas de faturamento."
+
+        while [ -z "${BILLING_ID}" ]; do
+            echo ""
+            read -rp "👉 Cole o ID da Billing (ex: 010376-645C95-AD0D8A) ou digite parte do nome para buscar: " ENTRADA
+            ENTRADA_LIMPA=$(echo "${ENTRADA}" | xargs)
+
+            # Se o usuário colou diretamente o ID (com ou sem hífens)
+            if [[ "${ENTRADA_LIMPA}" =~ ^[0-9A-Fa-f]{6}-[0-9A-Fa-f]{6}-[0-9A-Fa-f]{6}$ ]]; then
+                BILLING_ID="${ENTRADA_LIMPA}"
+                echo -e "✅ Billing Account selecionada: ${GREEN}${BILLING_ID}${NC}"
+                break
+            fi
+
+            if [ -z "${ENTRADA_LIMPA}" ]; then
+                echo -e "${YELLOW}Por favor, informe um termo de busca ou cole o ID da conta.${NC}"
+                continue
+            fi
+
+            # Filtra as contas pelo termo digitado (case insensitive)
+            MATCHES=()
+            for item in "${BILLING_ACCOUNTS[@]}"; do
+                if echo "${item}" | grep -iq "${ENTRADA_LIMPA}"; then
+                    MATCHES+=("${item}")
+                fi
+            done
+
+            TOTAL_MATCHES=${#MATCHES[@]}
+            if [ "${TOTAL_MATCHES}" -eq 0 ]; then
+                echo -e "${YELLOW}⚠️ Nenhuma conta encontrada com o termo '${ENTRADA_LIMPA}'. Tente novamente.${NC}"
+            elif [ "${TOTAL_MATCHES}" -eq 1 ]; then
+                BILLING_ID=$(echo "${MATCHES[0]}" | awk '{print $1}')
+                NOME_CONTA=$(echo "${MATCHES[0]}" | cut -f2- -d' ')
+                echo -e "✅ Conta localizada: ${GREEN}${BILLING_ID}${NC} (${NOME_CONTA})"
+            else
+                echo -e "\nEncontradas ${GREEN}${TOTAL_MATCHES}${NC} contas com o termo '${ENTRADA_LIMPA}':"
+                for i in "${!MATCHES[@]}"; do
+                    B_ID=$(echo "${MATCHES[$i]}" | awk '{print $1}')
+                    B_NAME=$(echo "${MATCHES[$i]}" | cut -f2- -d' ')
+                    echo "  [$((i + 1))] ${B_ID} - ${B_NAME}"
+                done
+                read -rp "Digite o número da conta desejada: " NUM_ESCOLHA
+                if [[ "${NUM_ESCOLHA}" =~ ^[0-9]+$ ]] && [ "${NUM_ESCOLHA}" -ge 1 ] && [ "${NUM_ESCOLHA}" -le "${TOTAL_MATCHES}" ]; then
+                    INDICE=$((NUM_ESCOLHA - 1))
+                    BILLING_ID=$(echo "${MATCHES[$INDICE]}" | awk '{print $1}')
+                    NOME_CONTA=$(echo "${MATCHES[$INDICE]}" | cut -f2- -d' ')
+                    echo -e "✅ Selecionado: ${GREEN}${BILLING_ID}${NC} (${NOME_CONTA})"
+                else
+                    echo -e "${RED}Opção inválida.${NC}"
+                fi
+            fi
         done
-        read -rp "Digite o número da conta desejada: " ESCOLHA
-        INDICE=$((ESCOLHA - 1))
-        BILLING_ID=$(echo "${BILLING_ACCOUNTS[$INDICE]}" | awk '{print $1}')
     fi
 fi
 
