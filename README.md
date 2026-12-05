@@ -29,13 +29,13 @@ O usuário/operador que executar o script precisa de:
 ### 1. Clonar ou Baixar o Script
 No terminal ou Cloud Shell:
 ```bash
-chmod +x setup_spend_caps.sh
+chmod +x spend-caps-setup.sh
 ```
 
 ### 2. Modo Interativo (Recomendado para Clientes)
 Basta executar o script sem argumentos. Um assistente amigável irá guiar o processo:
 ```bash
-./setup_spend_caps.sh
+./spend-caps-setup.sh
 ```
 
 O assistente irá:
@@ -54,10 +54,10 @@ Também é possível passar os parâmetros diretamente:
 
 ```bash
 # Exemplo 1: Limite de R$ 1,00 para uma Billing Account específica
-./setup_spend_caps.sh -b 010376-645C95-AD0D8A -l 1 -c BRL
+./spend-caps-setup.sh -b 010376-645C95-AD0D8A -l 1 -c BRL
 
 # Exemplo 2: Limite de R$ 50,00 ignorando projetos de produção
-./setup_spend_caps.sh -b 010376-645C95-AD0D8A -l 50 -c BRL -i "projeto-prod-1 projeto-prod-2"
+./spend-caps-setup.sh -b 010376-645C95-AD0D8A -l 50 -c BRL -i "projeto-prod-1 projeto-prod-2"
 ```
 
 #### Parâmetros disponíveis:
