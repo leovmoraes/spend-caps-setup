@@ -80,7 +80,7 @@ O script utiliza a API oficial `billingbudgets.googleapis.com/v1` em conformidad
 - **Destinatários:** Notificações direcionadas aos administradores e proprietários do projeto (`enableProjectLevelRecipients: true`).
 - **Serviços Cobertos:**
   - `Gemini API`: `services/AEFD-7695-64FA`
-  - `Vertex AI`: `services/C7E2-9256-1043`
+  - `Vertex AI`: `services/C7E2-9256-1C43`
 - **Tratamento de Créditos:** `EXCLUDE_ALL_CREDITS` (garante que o limite avalia o consumo real).
 - **Estado Inicial:** `CONFIGURED` (ativo imediatamente após a criação).
 

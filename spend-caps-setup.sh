@@ -202,7 +202,7 @@ for PID in "${PROJETOS[@]}"; do
         continue
     fi
 
-    for SVC in "Gemini API|services/AEFD-7695-64FA" "Vertex AI|services/C7E2-9256-1043"; do
+    for SVC in "Gemini API|services/AEFD-7695-64FA" "Vertex AI|services/C7E2-9256-1C43"; do
         SVC_NAME="${SVC%%|*}"
         SVC_ID="${SVC##*|}"
         BNAME="Spend Cap ${SVC_NAME} - ${PID}"
