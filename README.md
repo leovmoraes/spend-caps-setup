@@ -4,9 +4,34 @@ Script de automação para criação em massa de **Spend Caps** (limites rígido
 
 ---
 
+## 🛡️ Contexto de Segurança e Vetor de Ameaça
+
+Com a popularização de modelos avançados de IA Generativa (como a família **Gemini**), agentes maliciosos têm voltado seus esforços para sequestro de recursos de IA (*AI Token Hijacking* / *Denial of Wallet*):
+
+### O Cenário Real de Ataque
+1. **Ponto de Entrada:** Uma aplicação ou web server exposto na internet sofre invasão por exploração de vulnerabilidade comum (RCE, SSRF, injeção).
+2. **Movimentação Lateral:** Uma vez dentro da VM (ex: Compute Engine), o invasor descobre a **Default Compute Service Account** vinculada à máquina — que frequentemente possui permissão excessiva (`roles/editor`).
+3. **Escalação e Persistência:** A partir dessa Service Account (ou de chaves JSON sem prazo de expiração), o atacante gera novas **Google Cloud API Keys** com acesso total aos serviços do projeto.
+4. **Consumo Desenfreado:** Em poucas horas, scripts automatizados realizam chamadas massivas contra modelos como **Gemini** e **Vertex AI**.
+5. **Impacto:** O consumo atinge **centenas de milhares ou milhões de reais** em pouquíssimo tempo.
+
+### Outro Vetor Comum: Chaves de API Vazadas
+Desenvolvedores acidentalmente publicam chaves de API do Google Cloud em repositórios públicos (GitHub, GitLab) ou pastas compartilhadas. Bots vasculham a internet continuamente em busca dessas credenciais para consumir IA generativa de graça à custa da vítima.
+
+### Estratégia de Defesa em Camadas (Defense-in-Depth)
+
+Para blindar os ambientes de clientes, recomendamos uma abordagem em **duas frentes complementares**:
+
+1. **Auditoria de Postura e Higiene de Segurança:**
+   Utilize o scanner [**gcp-security-scan**](https://github.com/leovmoraes/gcp-security-scan) para varrer proativamente os projetos, identificando Service Accounts default com permissão de Editor, chaves JSON antigas/sem expiração, APIs liberadas sem restrição e portas públicas expostas.
+2. **Contenção Financeira e Circuit Breaker (Este Repositório):**
+   Mesmo que ocorra uma invasão ou vazamento de chave, a aplicação em massa de **Spend Caps** funciona como um disjuntor (*circuit breaker*): ao atingir o teto predefinido (ex: R$ 500/mês), a API é sumariamente pausada pelo próprio Google Cloud, estancando o prejuízo financeiro antes que se torne catastrófico.
+
+---
+
 ## 🎯 Objetivo
 
-Evitar custos inesperados em ambientes de desenvolvimento, homologação ou laboratório. Ao atingir o teto orçamentário configurado (ex: R$ 1,00/mês), o Google Cloud impõe o Spend Cap e **pausa preventivamente o consumo da API** até o próximo ciclo de faturamento.
+Garantir que todos os projetos vinculados a uma Conta de Faturamento possuam limites máximos de consumo (*hard caps*) nos serviços de IA. Ao atingir o teto mensal configurado, o Google Cloud impõe o Spend Cap e **pausa preventivamente as chamadas das APIs**, emitindo alertas e rejeitando novas inferências até o próximo ciclo ou revisão manual.
 
 ---
 
