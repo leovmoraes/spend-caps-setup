@@ -10,41 +10,71 @@ Evitar custos inesperados em ambientes de desenvolvimento, homologação ou labo
 
 ---
 
-## 📋 Pré-requisitos
+## 📋 Pré-requisitos e Preparação do Ambiente
 
-O usuário/operador que executar o script precisa de:
+Para executar o script com sucesso, certifique-se de atender aos pré-requisitos abaixo:
 
-1. **Permissões no Google Cloud:**
-   - **Billing Account Costs Manager** (`roles/billing.costsManager`) ou **Billing Account Administrator** (`roles/billing.admin`) na Conta de Faturamento.
-   - Acesso de visualização (`roles/viewer` ou superior) nos projetos aos quais o Spend Cap será aplicado.
-2. **Ferramentas:**
-   - [Google Cloud CLI (`gcloud`)](https://cloud.google.com/sdk/docs/install) instalado e autenticado.
-   - `curl` e `bash`.
-   - *(Dica: Se executar direto pelo **Google Cloud Shell**, todas as ferramentas e autenticação já vêm prontas!)*
+### 1. Ferramentas Necessárias
+- [Google Cloud CLI (`gcloud`)](https://cloud.google.com/sdk/docs/install) instalado e autenticado.
+- Utilitários padrão: `bash` e `curl`.
+> **💡 Recomendação (Cloud Shell):** Se executar direto pelo **Google Cloud Shell**, todas as ferramentas (`gcloud`, `bash`, `curl`) e a autenticação do seu usuário já vêm instaladas e prontas por padrão!
+
+### 2. Papéis e Permissões IAM
+O usuário autenticado precisa ter:
+- **Na Conta de Faturamento (Billing Account):**
+  - `roles/billing.costsManager` (Billing Account Costs Manager) **OU**
+  - `roles/billing.admin` (Billing Account Administrator)
+- **Nos Projetos Alvo (para consultar número do projeto):**
+  - `roles/viewer` (Viewer / Visualizador) ou superior em cada projeto que receberá a trava.
+
+### 3. Projeto Ativo e Quota Project (Muito Importante!)
+As chamadas de API do Cloud Billing Budgets exigem um projeto ativo configurado na sessão do `gcloud` para roteamento de cotas de chamada de API (*Quota Project*).
+
+1. **Definir um projeto ativo no gcloud:**
+   ```bash
+   gcloud config set project SEU_PROJETO_ID
+   ```
+   *(Caso não esteja definido, o script tentará automaticamente usar o primeiro projeto elegível vinculado à conta de faturamento selecionada).*
+
+2. **Habilitar a API de Orçamentos (Billing Budgets API):**
+   A API `billingbudgets.googleapis.com` deve estar ativada no projeto de cota utilizado:
+   ```bash
+   gcloud services enable billingbudgets.googleapis.com --project=SEU_PROJETO_ID
+   ```
+   *(O script também tenta habilitar esta API automaticamente durante a inicialização, desde que o usuário possua permissão de `Service Usage Admin` ou `Owner/Editor` no projeto de quota).*
 
 ---
 
 ## 🚀 Como Executar
 
-### 1. Clonar ou Baixar o Script
-No terminal ou Cloud Shell:
+### Opção A: Execução Direta via Cloud Shell (Sem Clonar)
+Você pode rodar diretamente com uma linha:
 ```bash
-chmod +x spend-caps-setup.sh
+curl -sO https://raw.githubusercontent.com/geoambiente-gisti/spend-caps-setup/main/spend-caps-setup.sh && chmod +x spend-caps-setup.sh
+./spend-caps-setup.sh
 ```
 
-### 2. Modo Interativo (Recomendado para Clientes)
-Basta executar o script sem argumentos. Um assistente amigável irá guiar o processo:
+### Opção B: Clonando o Repositório
+```bash
+git clone https://github.com/geoambiente-gisti/spend-caps-setup.git
+cd spend-caps-setup
+chmod +x spend-caps-setup.sh
+./spend-caps-setup.sh
+```
+
+### 2. Modo Interativo (Recomendado para Clientes e Resellers)
+Basta executar o script sem argumentos. O assistente irá guiar o processo:
 ```bash
 ./spend-caps-setup.sh
 ```
 
 O assistente irá:
-1. Listar e permitir escolher a Conta de Faturamento.
-2. Identificar automaticamente o projeto para cota da API.
-3. Solicitar a moeda desejada (Padrão: `BRL`).
-4. Solicitar o valor limite mensal em unidades inteiras (Padrão: `1` = R$ 1,00).
-5. Permitir listar projetos que **não** devem receber a trava (ex: projetos de produção).
-6. Pedir confirmação antes de aplicar.
+1. **Identificar sua conta**: Mostra com qual e-mail do GCP você está autenticado.
+2. **Localizar a Billing Account**: Se você tiver acesso a centenas de contas (ex: revendedor/partner), permite digitar parte do nome do cliente ou colar diretamente o ID da Billing (ex: `01XXXX-XXXXXX-XXXXXX`).
+3. **Listar os projetos**: Exibe a lista numerada de todos os projetos ativos vinculados àquela conta de faturamento.
+4. **Configurar moeda e valor**: Define moeda (padrão: `BRL`) e teto mensal (padrão: `1` = R$ 1,00).
+5. **Permitir ignorar projetos**: Permite colar projetos (ex: projetos críticos de produção) para que fiquem fora da trava.
+6. **Resumo e Confirmação**: Exibe quantos projetos receberão o Spend Cap e solicita confirmação explícita antes de aplicar.
 
 ---
 
