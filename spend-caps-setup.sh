@@ -151,7 +151,23 @@ if [ -n "${QUOTA_PROJECT}" ]; then
     gcloud services enable billingbudgets.googleapis.com --project="${QUOTA_PROJECT}" &>/dev/null || true
 fi
 
-# 5. Definição da Moeda e Limite
+# 5. Listagem prévia dos projetos vinculados à Billing Account
+echo -e "\n🔍 Buscando projetos vinculados à conta ${GREEN}${BILLING_ID}${NC}..."
+mapfile -t PROJETOS < <(gcloud billing projects list --billing-account="$BILLING_ID" --filter="billingEnabled=true" --format="value(projectId)")
+TOTAL_PROJ=${#PROJETOS[@]}
+
+if [ "${TOTAL_PROJ}" -eq 0 ]; then
+    echo -e "${YELLOW}⚠️ Nenhum projeto ativo com faturamento habilitado foi encontrado nesta conta.${NC}"
+    exit 0
+fi
+
+echo -e "Encontrados ${GREEN}${TOTAL_PROJ}${NC} projetos ativos vinculados a esta conta:"
+for i in "${!PROJETOS[@]}"; do
+    printf "  [%2d] %s\n" "$((i + 1))" "${PROJETOS[$i]}"
+done
+echo ""
+
+# 6. Definição da Moeda, Limite e Projetos a Ignorar
 if [ -z "${CURRENCY}" ]; then
     CURRENCY="BRL"
     read -rp "👉 Informe o código da Moeda [padrão: ${CURRENCY}]: " INPUT_CURRENCY
@@ -165,13 +181,27 @@ if [ -z "${LIMIT_UNITS}" ]; then
 fi
 
 if [ -z "${IGNORE_PROJECTS}" ]; then
-    read -rp "👉 Projetos a IGNORAR (separados por espaço, ou Enter para nenhum): " IGNORE_PROJECTS
+    read -rp "👉 Projetos a IGNORAR (copie da lista acima, separados por espaço, ou Enter para nenhum): " IGNORE_PROJECTS
 fi
 
+# Contabiliza quantos serão processados
+PROJETOS_PROCESSAR=0
+PROJETOS_IGNORADOS=0
+for PID in "${PROJETOS[@]}"; do
+    if [[ " $IGNORE_PROJECTS " == *" $PID "* ]]; then
+        PROJETOS_IGNORADOS=$((PROJETOS_IGNORADOS + 1))
+    else
+        PROJETOS_PROCESSAR=$((PROJETOS_PROCESSAR + 1))
+    fi
+done
+
 echo -e "\n${YELLOW}--- Parâmetros Definidos ---${NC}"
-echo -e "Billing Account : ${GREEN}${BILLING_ID}${NC}"
-echo -e "Spend Cap Limite: ${GREEN}${CURRENCY} ${LIMIT_UNITS},00 / mês${NC} (por serviço/projeto)"
-echo -e "Projetos Ignorar: ${YELLOW}${IGNORE_PROJECTS:-[Nenhum]}${NC}"
+echo -e "Billing Account  : ${GREEN}${BILLING_ID}${NC}"
+echo -e "Spend Cap Limite : ${GREEN}${CURRENCY} ${LIMIT_UNITS},00 / mês${NC} (por serviço/projeto)"
+echo -e "Total Projetos   : ${GREEN}${TOTAL_PROJ}${NC} (${PROJETOS_PROCESSAR} a aplicar, ${PROJETOS_IGNORADOS} a ignorar)"
+if [ -n "${IGNORE_PROJECTS}" ]; then
+    echo -e "Projetos Ignorar : ${YELLOW}${IGNORE_PROJECTS}${NC}"
+fi
 echo -e "----------------------------"
 
 read -rp "Deseja prosseguir com a aplicação dos Spend Caps? (s/N): " CONFIRMAR
@@ -180,15 +210,11 @@ if [[ ! "${CONFIRMAR}" =~ ^[sS]$ ]]; then
     exit 0
 fi
 
-# 6. Execução
+# 7. Execução
 TOKEN=$(gcloud auth print-access-token)
 EXISTING=$(gcloud billing budgets list --billing-account="$BILLING_ID" --format="value(displayName)" 2>/dev/null || true)
 
-echo -e "\n🔍 Listando projetos ativos na conta..."
-mapfile -t PROJETOS < <(gcloud billing projects list --billing-account="$BILLING_ID" --filter="billingEnabled=true" --format="value(projectId)")
-
-TOTAL_PROJ=${#PROJETOS[@]}
-echo -e "Total de projetos encontrados: ${GREEN}${TOTAL_PROJ}${NC}\n"
+echo -e "\n🚀 Iniciando aplicação dos Spend Caps..."
 
 for PID in "${PROJETOS[@]}"; do
     if [[ " $IGNORE_PROJECTS " == *" $PID "* ]]; then
