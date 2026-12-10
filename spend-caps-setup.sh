@@ -222,11 +222,10 @@ for PID in "${PROJETOS[@]}"; do
         continue
     fi
 
+    # Tenta obter o projectNumber (se o operador tiver roles/viewer no projeto)
+    # Se não tiver permissão IAM no projeto, usa o próprio Project ID, que é aceito nativamente pela API de Budgets
     PNUM=$(gcloud projects describe "$PID" --format="value(projectNumber)" 2>/dev/null || true)
-    if [[ -z "$PNUM" ]]; then
-        echo -e "${YELLOW}⚠️  [SEM PERMISSÃO NO PROJETO] ${PID}${NC}"
-        continue
-    fi
+    TARGET_PROJECT="${PNUM:-$PID}"
 
     for SVC in "Gemini API|services/AEFD-7695-64FA" "Vertex AI|services/C7E2-9256-1C43"; do
         SVC_NAME="${SVC%%|*}"
@@ -242,7 +241,7 @@ for PID in "${PROJETOS[@]}"; do
 {
   "displayName": "$BNAME",
   "budgetFilter": {
-    "projects": ["projects/$PNUM"],
+    "projects": ["projects/$TARGET_PROJECT"],
     "services": ["$SVC_ID"],
     "calendarPeriod": "MONTH",
     "creditTypesTreatment": "EXCLUDE_ALL_CREDITS"
