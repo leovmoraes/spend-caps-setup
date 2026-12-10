@@ -230,9 +230,10 @@ for PID in "${PROJETOS[@]}"; do
     for SVC in "Gemini API|services/AEFD-7695-64FA" "Vertex AI|services/C7E2-9256-1C43"; do
         SVC_NAME="${SVC%%|*}"
         SVC_ID="${SVC##*|}"
-        BNAME="Spend Cap ${SVC_NAME} - ${PID}"
+        BNAME="Geo-Automation - Spend Cap ${SVC_NAME} - ${PID}"
+        LEGACY_BNAME="Spend Cap ${SVC_NAME} - ${PID}"
 
-        if echo "$EXISTING" | grep -Fxq "$BNAME"; then
+        if echo "$EXISTING" | grep -Fxq "$BNAME" || echo "$EXISTING" | grep -Fxq "$LEGACY_BNAME"; then
             echo -e "ℹ️  [JA EXISTE] ${BNAME}"
             continue
         fi
