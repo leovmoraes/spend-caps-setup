@@ -227,13 +227,28 @@ for PID in "${PROJETOS[@]}"; do
     PNUM=$(gcloud projects describe "$PID" --format="value(projectNumber)" 2>/dev/null || true)
     TARGET_PROJECT="${PNUM:-$PID}"
 
-    for SVC in "Gemini API|services/AEFD-7695-64FA" "Vertex AI|services/C7E2-9256-1C43"; do
+    for SVC in "Gemini|services/AEFD-7695-64FA" "Vertex AI|services/C7E2-9256-1C43"; do
         SVC_NAME="${SVC%%|*}"
         SVC_ID="${SVC##*|}"
-        BNAME="Geo-Automation - Spend Cap ${SVC_NAME} - ${PID}"
-        LEGACY_BNAME="Spend Cap ${SVC_NAME} - ${PID}"
+        
+        # Padrão conciso para respeitar o limite máximo de 60 caracteres da API de Budgets do GCP:
+        # "Geo - Cap Gemini - <PID>" ou "Geo - Cap Vertex AI - <PID>"
+        BNAME="Geo - Cap ${SVC_NAME} - ${PID}"
+        if [ ${#BNAME} -gt 60 ]; then
+            BNAME="${BNAME:0:60}"
+        fi
 
-        if echo "$EXISTING" | grep -Fxq "$BNAME" || echo "$EXISTING" | grep -Fxq "$LEGACY_BNAME"; then
+        # Compatibilidade com formatos anteriores para idempotência
+        LEGACY_1="Spend Cap ${SVC_NAME} - ${PID}"
+        LEGACY_2="Spend Cap ${SVC_NAME} API - ${PID}"
+        LEGACY_3="Geo-Automation - Spend Cap ${SVC_NAME} - ${PID}"
+        LEGACY_4="Geo-Automation - Spend Cap ${SVC_NAME} API - ${PID}"
+
+        if echo "$EXISTING" | grep -Fxq "$BNAME" || \
+           echo "$EXISTING" | grep -Fxq "$LEGACY_1" || \
+           echo "$EXISTING" | grep -Fxq "$LEGACY_2" || \
+           echo "$EXISTING" | grep -Fxq "$LEGACY_3" || \
+           echo "$EXISTING" | grep -Fxq "$LEGACY_4"; then
             echo -e "ℹ️  [JA EXISTE] ${BNAME}"
             continue
         fi

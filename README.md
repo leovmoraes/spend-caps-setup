@@ -144,7 +144,7 @@ O script utiliza a API oficial `billingbudgets.googleapis.com/v1` em conformidad
 ## ❓ Perguntas Frequentes (FAQ)
 
 ### Como remover ou aumentar o limite de um projeto depois?
-Acesse o **Google Cloud Console** > **Faturamento (Billing)** > **Orçamentos e alertas (Budgets & alerts)**. Localize o orçamento nomeado como `Geo-Automation - Spend Cap [Serviço] - [Projeto]` e edite o valor ou exclua a trava.
+Acesse o **Google Cloud Console** > **Faturamento (Billing)** > **Orçamentos e alertas (Budgets & alerts)**. Localize o orçamento nomeado como `Geo - Cap [Serviço] - [Projeto]` e edite o valor ou exclua a trava.
 
 ### O script sobrescreve orçamentos existentes?
-Não. Ele verifica se já existe um orçamento com o nome `Geo-Automation - Spend Cap [Serviço] - [Projeto]` (ou o legado `Spend Cap [Serviço] - [Projeto]`). Se já existir, ele pula para o próximo sem alterar o atual nem duplicar.
+Não. Ele verifica se já existe um orçamento com o nome `Geo - Cap [Serviço] - [Projeto]` (ou os padrões legados). Se já existir, ele pula para o próximo sem alterar o atual nem duplicar.
