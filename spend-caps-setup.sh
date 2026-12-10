@@ -212,9 +212,12 @@ fi
 
 # 7. Execução
 TOKEN=$(gcloud auth print-access-token)
-EXISTING=$(gcloud billing budgets list --billing-account="$BILLING_ID" --format="value(displayName)" 2>/dev/null || true)
 
-echo -e "\n🚀 Iniciando aplicação dos Spend Caps..."
+# Obtém a lista completa de orçamentos e spend caps existentes em JSON
+echo -e "\n🔍 Carregando orçamentos existentes na Billing Account..."
+BUDGETS_JSON=$(gcloud billing budgets list --billing-account="$BILLING_ID" --format="json" 2>/dev/null || echo "[]")
+
+echo -e "🚀 Iniciando aplicação dos Spend Caps..."
 
 for PID in "${PROJETOS[@]}"; do
     if [[ " $IGNORE_PROJECTS " == *" $PID "* ]]; then
@@ -231,25 +234,42 @@ for PID in "${PROJETOS[@]}"; do
         SVC_NAME="${SVC%%|*}"
         SVC_ID="${SVC##*|}"
         
-        # Padrão conciso para respeitar o limite máximo de 60 caracteres da API de Budgets do GCP:
-        # "Geo - Cap Gemini - <PID>" ou "Geo - Cap Vertex AI - <PID>"
+        # Nome padrão conciso para respeitar o limite máximo de 60 caracteres da API de Budgets do GCP:
         BNAME="Geo - Cap ${SVC_NAME} - ${PID}"
         if [ ${#BNAME} -gt 60 ]; then
             BNAME="${BNAME:0:60}"
         fi
 
-        # Compatibilidade com formatos anteriores para idempotência
-        LEGACY_1="Spend Cap ${SVC_NAME} - ${PID}"
-        LEGACY_2="Spend Cap ${SVC_NAME} API - ${PID}"
-        LEGACY_3="Geo-Automation - Spend Cap ${SVC_NAME} - ${PID}"
-        LEGACY_4="Geo-Automation - Spend Cap ${SVC_NAME} API - ${PID}"
+        # Verificação inteligente e universal:
+        # 1. Verifica se já existe QUALQUER Spend Cap para este projeto e este serviço (mesmo com outro nome)
+        # 2. Ou se já existe um orçamento com o nome BNAME
+        EXISTING_BUDGET_NAME=""
+        if command -v jq &>/dev/null; then
+            EXISTING_BUDGET_NAME=$(echo "$BUDGETS_JSON" | jq -r --arg pid "$PID" --arg pnum "$PNUM" --arg svc "$SVC_ID" --arg bname "$BNAME" '
+                .[]? | select(
+                    (.displayName == $bname) or
+                    (
+                        (.spendCap != null) and
+                        (.budgetFilter.services[]? == $svc) and
+                        (
+                            (.budgetFilter.projects[]? == ("projects/" + $pid)) or
+                            ($pnum != "" and .budgetFilter.projects[]? == ("projects/" + $pnum))
+                        )
+                    )
+                ) | .displayName
+            ' 2>/dev/null | head -n 1)
+        fi
 
-        if echo "$EXISTING" | grep -Fxq "$BNAME" || \
-           echo "$EXISTING" | grep -Fxq "$LEGACY_1" || \
-           echo "$EXISTING" | grep -Fxq "$LEGACY_2" || \
-           echo "$EXISTING" | grep -Fxq "$LEGACY_3" || \
-           echo "$EXISTING" | grep -Fxq "$LEGACY_4"; then
-            echo -e "ℹ️  [JA EXISTE] ${BNAME}"
+        # Fallback se jq não estiver instalado ou não encontrou via jq: checagem por texto no JSON/lista
+        if [ -z "$EXISTING_BUDGET_NAME" ]; then
+            if echo "$BUDGETS_JSON" | grep -q "\"$BNAME\"" || \
+               (echo "$BUDGETS_JSON" | grep -q "\"$SVC_ID\"" && (echo "$BUDGETS_JSON" | grep -q "projects/$PID" || ([ -n "$PNUM" ] && echo "$BUDGETS_JSON" | grep -q "projects/$PNUM"))); then
+                EXISTING_BUDGET_NAME="$BNAME"
+            fi
+        fi
+
+        if [ -n "$EXISTING_BUDGET_NAME" ]; then
+            echo -e "ℹ️  [JA EXISTE SPEND CAP] ${SVC_NAME} em ${PID} (Orçamento: \"${EXISTING_BUDGET_NAME}\")"
             continue
         fi
 
