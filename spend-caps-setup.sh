@@ -226,8 +226,13 @@ for PID in "${PROJETOS[@]}"; do
     fi
 
     # Tenta obter o projectNumber (se o operador tiver roles/viewer no projeto)
-    # Se não tiver permissão IAM no projeto, usa o próprio Project ID, que é aceito nativamente pela API de Budgets
     PNUM=$(gcloud projects describe "$PID" --format="value(projectNumber)" 2>/dev/null || true)
+
+    # Se PNUM estiver vazio, tenta extrair de orçamentos já existentes nesta billing account que referenciem o PID
+    if [ -z "$PNUM" ] && [ -n "$BUDGETS_JSON" ]; then
+        PNUM=$(echo "$BUDGETS_JSON" | grep -o "projects/[0-9]\+" | head -n 1 | cut -d'/' -f2 || true)
+    fi
+
     TARGET_PROJECT="${PNUM:-$PID}"
 
     for SVC in "Gemini|services/AEFD-7695-64FA" "Vertex AI|services/C7E2-9256-1C43"; do
@@ -241,35 +246,35 @@ for PID in "${PROJETOS[@]}"; do
         fi
 
         # Verificação inteligente e universal:
-        # 1. Verifica se já existe QUALQUER Spend Cap para este projeto e este serviço (mesmo com outro nome)
-        # 2. Ou se já existe um orçamento com o nome BNAME
+        # Detecta se já existe QUALQUER orçamento/spend cap para este projeto e este serviço,
+        # seja pelo nome, pelo Project ID, pelo Project Number ou pelo sufixo do projeto no displayName
         EXISTING_BUDGET_NAME=""
         if command -v jq &>/dev/null; then
             EXISTING_BUDGET_NAME=$(echo "$BUDGETS_JSON" | jq -r --arg pid "$PID" --arg pnum "$PNUM" --arg svc "$SVC_ID" --arg bname "$BNAME" '
                 .[]? | select(
                     (.displayName == $bname) or
                     (
-                        (.spendCap != null) and
                         (.budgetFilter.services[]? == $svc) and
                         (
                             (.budgetFilter.projects[]? == ("projects/" + $pid)) or
-                            ($pnum != "" and .budgetFilter.projects[]? == ("projects/" + $pnum))
+                            ($pnum != "" and .budgetFilter.projects[]? == ("projects/" + $pnum)) or
+                            (.displayName | test($pid))
                         )
                     )
                 ) | .displayName
             ' 2>/dev/null | head -n 1)
         fi
 
-        # Fallback se jq não estiver instalado ou não encontrou via jq: checagem por texto no JSON/lista
+        # Fallback se jq não estiver instalado ou não encontrou via jq:
         if [ -z "$EXISTING_BUDGET_NAME" ]; then
             if echo "$BUDGETS_JSON" | grep -q "\"$BNAME\"" || \
-               (echo "$BUDGETS_JSON" | grep -q "\"$SVC_ID\"" && (echo "$BUDGETS_JSON" | grep -q "projects/$PID" || ([ -n "$PNUM" ] && echo "$BUDGETS_JSON" | grep -q "projects/$PNUM"))); then
+               (echo "$BUDGETS_JSON" | grep -q "$PID" && echo "$BUDGETS_JSON" | grep -q "$SVC_ID"); then
                 EXISTING_BUDGET_NAME="$BNAME"
             fi
         fi
 
         if [ -n "$EXISTING_BUDGET_NAME" ]; then
-            echo -e "ℹ️  [JA EXISTE SPEND CAP] ${SVC_NAME} em ${PID} (Orçamento: \"${EXISTING_BUDGET_NAME}\")"
+            echo -e "ℹ️  [JA EXISTE SPEND CAP] ${SVC_NAME} - ${PID} (Orçamento: \"${EXISTING_BUDGET_NAME}\")"
             continue
         fi
 
@@ -319,6 +324,9 @@ EOF
 
         if [ "$CODE" -eq 200 ]; then
             echo -e "${GREEN}✅ [$CODE] ${BNAME} (Spend Cap Ativo)${NC}"
+        elif echo "$BODY" | grep -q "Overlap detected"; then
+            OVERLAP_NAME=$(echo "$BODY" | grep -o "cost view '[^']*'" | cut -d"'" -f2 || true)
+            echo -e "ℹ️  [JA EXISTE SPEND CAP] ${SVC_NAME} - ${PID} (Orçamento: \"${OVERLAP_NAME:-Existente}\")"
         else
             echo -e "${RED}❌ [$CODE] ${BNAME}${NC}"
             echo -e "   Motivo: ${BODY}"
