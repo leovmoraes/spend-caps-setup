@@ -227,12 +227,6 @@ for PID in "${PROJETOS[@]}"; do
 
     # Tenta obter o projectNumber (se o operador tiver roles/viewer no projeto)
     PNUM=$(gcloud projects describe "$PID" --format="value(projectNumber)" 2>/dev/null || true)
-
-    # Se PNUM estiver vazio, tenta extrair de orçamentos já existentes nesta billing account que referenciem o PID
-    if [ -z "$PNUM" ] && [ -n "$BUDGETS_JSON" ]; then
-        PNUM=$(echo "$BUDGETS_JSON" | grep -o "projects/[0-9]\+" | head -n 1 | cut -d'/' -f2 || true)
-    fi
-
     TARGET_PROJECT="${PNUM:-$PID}"
 
     for SVC in "Gemini|services/AEFD-7695-64FA" "Vertex AI|services/C7E2-9256-1C43"; do
@@ -245,30 +239,31 @@ for PID in "${PROJETOS[@]}"; do
             BNAME="${BNAME:0:60}"
         fi
 
-        # Verificação inteligente e universal:
-        # Detecta se já existe QUALQUER orçamento/spend cap para este projeto e este serviço,
-        # seja pelo nome, pelo Project ID, pelo Project Number ou pelo sufixo do projeto no displayName
+        # Verificação rigorosa de Spend Cap existente:
+        # Só ignora se for um SPEND CAP REAL (.spendCap != null) para ESTE serviço específico e ESTE projeto.
+        # Alertas de orçamento comuns (Budget Alerts de e-mail/pubsub) NÃO devem ser ignorados.
         EXISTING_BUDGET_NAME=""
         if command -v jq &>/dev/null; then
             EXISTING_BUDGET_NAME=$(echo "$BUDGETS_JSON" | jq -r --arg pid "$PID" --arg pnum "$PNUM" --arg svc "$SVC_ID" --arg bname "$BNAME" '
                 .[]? | select(
-                    (.displayName == $bname) or
+                    (.spendCap != null) and
                     (
-                        (.budgetFilter.services[]? == $svc) and
+                        (.displayName == $bname) or
                         (
-                            (.budgetFilter.projects[]? == ("projects/" + $pid)) or
-                            ($pnum != "" and .budgetFilter.projects[]? == ("projects/" + $pnum)) or
-                            (.displayName | test($pid))
+                            (.budgetFilter.services[]? == $svc) and
+                            (
+                                (.budgetFilter.projects[]? == ("projects/" + $pid)) or
+                                ($pnum != "" and .budgetFilter.projects[]? == ("projects/" + $pnum))
+                            )
                         )
                     )
                 ) | .displayName
             ' 2>/dev/null | head -n 1)
         fi
 
-        # Fallback se jq não estiver instalado ou não encontrou via jq:
+        # Se não há jq ou não encontrou via jq, só pula se o nome exato já existir
         if [ -z "$EXISTING_BUDGET_NAME" ]; then
-            if echo "$BUDGETS_JSON" | grep -q "\"$BNAME\"" || \
-               (echo "$BUDGETS_JSON" | grep -q "$PID" && echo "$BUDGETS_JSON" | grep -q "$SVC_ID"); then
+            if echo "$BUDGETS_JSON" | grep -q "\"$BNAME\""; then
                 EXISTING_BUDGET_NAME="$BNAME"
             fi
         fi
