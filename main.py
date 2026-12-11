@@ -34,6 +34,7 @@ CURRENCY = os.getenv("CURRENCY", "BRL")
 CSV_FILE = os.getenv("CSV_FILE", "contas_grupo_seguro_cap_500.csv")
 DRY_RUN = os.getenv("DRY_RUN", "false").lower() in ("true", "1", "yes")
 MAX_ACCOUNTS = int(os.getenv("MAX_ACCOUNTS", "0"))  # 0 = todas
+TARGET_BILLING_ACCOUNTS = os.getenv("TARGET_BILLING_ACCOUNTS", "").strip()
 PACING_SECONDS = float(os.getenv("PACING_SECONDS", "0.25"))
 
 BQ_AUDIT_PROJECT = os.getenv("BQ_AUDIT_PROJECT", "projeto-faturamento-geral")
@@ -380,6 +381,15 @@ def main():
     if not accounts:
         logger.error("Nenhuma conta carregada para processamento. Encerrando.")
         return
+
+    # Filtro específico por contas (TARGET_BILLING_ACCOUNTS)
+    if TARGET_BILLING_ACCOUNTS:
+        targets = [b.strip() for b in TARGET_BILLING_ACCOUNTS.split(",") if b.strip()]
+        filtered = [(bid, name) for (bid, name) in accounts if bid in targets]
+        if not filtered:
+            filtered = [(b, "Manual Target") for b in targets]
+        accounts = filtered
+        logger.info(f"Filtro TARGET_BILLING_ACCOUNTS ativo: selecionada(s) {len(accounts)} conta(s): {[a[0] for a in accounts]}")
 
     if MAX_ACCOUNTS > 0:
         logger.info(f"Filtro MAX_ACCOUNTS ativo: processando as primeiras {MAX_ACCOUNTS} contas de {len(accounts)}.")
