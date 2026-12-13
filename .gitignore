@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+.venv/
+
+# Environment and Secrets
+.env
+*.env
+*.pem
+*.key
+
+# Ledger and Local Data
+*.jsonl
+*.csv
+spend_caps_ledger.jsonl
+
+# Logs
+*.log
+
+# OS & IDE
+.DS_Store
+.idea/
+.vscode/
