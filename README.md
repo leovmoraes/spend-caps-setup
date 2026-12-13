@@ -25,35 +25,35 @@ As generative AI workloads (Vertex AI, Gemini models, embeddings) expand across 
 
 ```mermaid
 flowchart TD
-    subgraph Trigger
-        SCHED[Cloud Scheduler\nCron Job]
+    subgraph Trigger["Trigger"]
+        SCHED["Cloud Scheduler<br/>Cron Job"]
     end
 
     subgraph Compute["Execution Environment (Cloud Run Job / Container)"]
-        JOB["Spend Caps Automator Engine\n(main.py)"]
+        JOB["Spend Caps Automator Engine<br/>(main.py)"]
     end
 
     subgraph Security["Secret Manager"]
-        SEC["SMTP Credentials\n(smtp-password / app-password)"]
+        SEC["SMTP Credentials<br/>(smtp-password / app-password)"]
     end
 
     subgraph GCP["Google Cloud APIs"]
-        BILLING["Cloud Billing & Budgets API\n(Account Discovery & Budget Inspection)"]
-        BQ_AUDIT[("BigQuery Audit Table\n(Execution Logs & Drift History)")]
-        BQ_CS[("BigQuery CS / Owner View\n(Account Mapping & Contacts)")]
+        BILLING["Cloud Billing and Budgets API<br/>Account Discovery and Budget Inspection"]
+        BQ_AUDIT[("BigQuery Audit Table<br/>Execution Logs and Drift History")]
+        BQ_CS[("BigQuery CS / Owner View<br/>Account Mapping and Contacts")]
     end
 
-    subgraph Delivery["Notification & Alerting"]
+    subgraph Delivery["Notification and Alerting"]
         SMTP["Google Workspace / SMTP Relay"]
-        FINOPS["FinOps & Operations Teams\n(Executive HTML Report)"]
+        FINOPS["FinOps and Operations Teams<br/>Executive HTML Report"]
     end
 
-    SCHED -->|HTTP Trigger| JOB
-    JOB -->|Fetch Secrets| SEC
-    JOB -->|List Accounts & Budgets| BILLING
-    JOB -->|Enrich Account Owners| BQ_CS
-    JOB -->|Stream Audit Records| BQ_AUDIT
-    JOB -->|Send Alert Digest| SMTP
+    SCHED -->|"HTTP Trigger"| JOB
+    JOB -->|"Fetch Secrets"| SEC
+    JOB -->|"List Accounts and Budgets"| BILLING
+    JOB -->|"Enrich Account Owners"| BQ_CS
+    JOB -->|"Stream Audit Records"| BQ_AUDIT
+    JOB -->|"Send Alert Digest"| SMTP
     SMTP --> FINOPS
 ```
 
